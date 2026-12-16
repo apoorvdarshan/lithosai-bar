@@ -1,20 +1,61 @@
 # LithosAI Bar
 
-A menu bar app for LithosAI spend: the provider mark plus your remaining balance
-at a glance, with today's usage, a token breakdown, a 30-day spend trend, and a
-per-model breakdown in the dropdown. It is a menu bar extra only — no Dock icon
-and no window.
+See this month's LithosAI spend or your remaining credit in the macOS menu bar.
+Click the amount to see today's cost, input, cached and output tokens, plus a
+30-day spending chart and totals by model. The app refreshes every five minutes
+and has no Dock icon or main window.
 
-The month figure has two readings, flipped from the dropdown's **Bar shows**
-row: **Spend** (the bar fills as you spend, the menu bar shows this month's
-cost) or **Remaining** (the bar drains as credit is used, the menu bar shows the
-balance left). The choice persists across launches.
+![LithosAI menu bar item showing spend and remaining credit](docs/menubar-clean.png)
 
-![Menu bar item, both readings](docs/menubar-clean.png)
+Choose **Bar shows** in the dropdown to switch readings. Your choice persists across launches.
 
-![Dropdown](docs/popover.png)
+| Reading | Menu bar amount | Dropdown bar |
+| --- | --- | --- |
+| **Spend** (default) | Current month's spend in the 30-day report | Fills as you spend |
+| **Remaining** | Available credit | Drains as you use credit |
 
-The screenshots use sample values; the account line is a placeholder.
+On the 31st, the 30-day report excludes the first day of the month. Use
+**Usage Dashboard** to check the full month in the console.
+
+## Try it on macOS
+
+You'll need **macOS 14 or later** and a **Swift 6** toolchain. To preview the
+dropdown with sample data before installing the app, run:
+
+```sh
+git clone https://github.com/apoorvdarshan/lithosai-bar.git
+cd lithosai-bar
+swift run LithosAIBar --render-popover "$PWD/preview.png" --sample
+open preview.png
+```
+
+![LithosAI dropdown with today's usage, token breakdown, spending trend and model totals](docs/popover.png)
+
+Both screenshots use sample values and a placeholder account.
+
+## Install and connect your account
+
+1. Sign in to the [LithosAI console](https://console.lithosai.cloud) in Brave,
+   Chrome, Edge, Chromium or Vivaldi. The app checks Brave first.
+2. From the repository root, run the following command. It builds, signs,
+   **replaces any existing copy** in `/Applications` and launches the app.
+
+   ```sh
+   ./build-app.sh
+   ```
+
+3. To let the app read your browser session, open **System Settings → Privacy &
+   Security → Full Disk Access**. Click **+**, select **LithosAI Bar** from
+   Applications and enable it. This grants broad file access; review
+   [how the app reads your session](#why-it-reads-browser-cookies) before granting it.
+4. Relaunch the app using **Relaunch** in the error popup. Click the menu bar
+   amount to check the account shown. Use **Refresh** (⌘R) to update it immediately.
+
+The script assembles the bundle in `build/` and installs it with `ditto` to
+preserve the signature. Set `NO_LAUNCH=1` to skip launching. The script looks
+for a Developer ID Application identity in your Keychain. A stable signing
+identity (team `23RV7FYH36` for the author's builds) lets Full Disk Access
+persist across rebuilds. Ad-hoc builds can require a new grant each time.
 
 ## Why it reads browser cookies
 
@@ -30,32 +71,39 @@ sessions:
 
 Only two cookies matter: `__Host-console_session` and `__Host-console_csrf`.
 
-## Requirements
+## If the menu bar shows `!`
 
-**Full Disk Access.** macOS blocks one app from reading another app's data, and
-a browser's cookie store is exactly that. Grant it once:
-
-1. System Settings → Privacy & Security → Full Disk Access
-2. Click `+`, choose **LithosAI Bar** from Applications, and enable it
-3. Relaunch the app (the error popup has a Relaunch button)
-
-The app is signed with a stable Developer ID (`23RV7FYH36`), so the grant
-survives rebuilds. Ad-hoc signing would not — the permission is bound to the
-binary hash.
-
-You must be logged in to `console.lithosai.cloud` in one of the browsers for
-usage to be readable. Brave is tried first.
-
-## Build
+Open the dropdown for the refresh error. Check that you're still signed in
+and that the installed app has Full Disk Access. To inspect the account,
+balance, daily and monthly spend, and model totals from Terminal:
 
 ```sh
-./build-app.sh          # builds, signs, installs to /Applications
+"/Applications/LithosAI Bar.app/Contents/MacOS/LithosAIBar" --verify
 ```
 
-The bundle is assembled in `build/` and installed with `ditto` so the signature
-survives the copy.
+For a debug build, run the following from the repository root. Terminal may
+have different permissions from the installed app. Redact account details
+before sharing diagnostic output.
 
-### Release DMG
+```sh
+swift build
+.build/debug/LithosAIBar --verify
+```
+
+## Command line
+
+The binary carries a few developer switches:
+
+| Flag | Effect |
+|---|---|
+| `--verify` | print account, balance, and spend without the UI |
+| `--render-popover <path>` | render the dropdown to a PNG |
+| `--render-status <path>` | render the menu bar item in both readings |
+| `--sample` | with either PNG renderer, force sample data instead of live values |
+| `--install-login-item` | register the app to start at login |
+
+<details>
+<summary>Release DMG and notarization</summary>
 
 ```sh
 NOTARY_PROFILE=lithosai-notary ./build-dmg.sh
@@ -67,21 +115,13 @@ opens without a Gatekeeper warning. Store the notary credentials once:
 
 ```sh
 xcrun notarytool store-credentials lithosai-notary \
-    --key AuthKey_XXXX.p8 --key-id XXXX --issuer <uuid>
+    --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
 ```
 
-Or pass an API key inline with `NOTARY_KEY`, `NOTARY_KEY_ID`, and
+Or supply the key file path, key ID and issuer directly to the script with `NOTARY_KEY`, `NOTARY_KEY_ID`, and
 `NOTARY_ISSUER`. Set `APP_VERSION` to stamp the release version.
 
-Headless data check, useful when the UI shows nothing:
-
-```sh
-swift build
-.build/debug/LithosAIBar --verify
-```
-
-This prints the resolved account, balance, today/month spend, and per-model
-totals without launching the UI.
+</details>
 
 ## Layout
 
@@ -98,24 +138,6 @@ totals without launching the UI.
 | `Resources/` | Menu bar mark (template) and app icon |
 | `docs/` | Screenshots used above |
 
-## Command line
-
-The binary carries a few developer switches:
-
-| Flag | Effect |
-|---|---|
-| `--verify` | print account, balance, and spend without the UI |
-| `--render-popover <path>` | render the dropdown to a PNG |
-| `--render-status <path>` | render the menu bar item in both readings |
-| `--sample` | with the above, force sample data instead of live values |
-| `--install-login-item` | register the app to start at login |
-
-Run them from the installed bundle:
-
-```sh
-"/Applications/LithosAI Bar.app/Contents/MacOS/LithosAIBar" --verify
-```
-
 ## Notes on the console API
 
 Discovered by reading the console's JavaScript bundle; none of it is documented.
@@ -131,3 +153,7 @@ Money is integer **nanocents**: the console treats values below `1e7` as
 
 `start` and `end` are both required (`YYYY-MM-DD`); the endpoint 400s on any
 other range spelling. Rows are only returned for days that had activity.
+
+## License
+
+[MIT](LICENSE) © 2026 Apoorv Darshan.
