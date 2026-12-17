@@ -25,10 +25,12 @@ DMG_PATH="${STAGE_DIR}/${APP_NAME} ${APP_VERSION}.dmg"
 # Developer-ID signed rather than ad-hoc.
 DEFAULT_IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null \
     | grep -m1 "Developer ID Application" \
-    | sed -E 's/.*"(.*)"/\1/')
+    | sed -E 's/.*"(.*)"/\1/' || true)
 SIGN_IDENTITY="${SIGN_IDENTITY-$DEFAULT_IDENTITY}"
 
-if [ -z "$SIGN_IDENTITY" ]; then
+if [[ "${1:-}" == "--dry-run" ]]; then
+    SIGN_IDENTITY="-"
+elif [[ -z "$SIGN_IDENTITY" || "$SIGN_IDENTITY" == "-" ]]; then
     echo "error: no Developer ID identity found; a notarized DMG must be signed." >&2
     exit 1
 fi
@@ -36,7 +38,9 @@ fi
 # Notary credentials: an explicit profile beats an API key triple, matching
 # notarytool's own preference.
 NOTARY_ARGS=()
-if [ -n "${NOTARY_PROFILE:-}" ]; then
+if [[ "${1:-}" == "--dry-run" ]]; then
+    echo "==> Local packaging only (ad-hoc signature)"
+elif [ -n "${NOTARY_PROFILE:-}" ]; then
     NOTARY_ARGS=(--keychain-profile "$NOTARY_PROFILE")
 elif [ -n "${NOTARY_KEY:-}" ] && [ -n "${NOTARY_KEY_ID:-}" ] && [ -n "${NOTARY_ISSUER:-}" ]; then
     NOTARY_ARGS=(--key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
@@ -46,7 +50,10 @@ else
 fi
 
 echo "==> Building app ${APP_VERSION} (Developer ID: ${SIGN_IDENTITY})"
-NO_LAUNCH=1 APP_VERSION="$APP_VERSION" SIGN_IDENTITY="$SIGN_IDENTITY" ./build-app.sh
+NO_INSTALL=1 APP_VERSION="$APP_VERSION" SIGN_IDENTITY="$SIGN_IDENTITY" ./build-app.sh
+
+[[ "$(plutil -extract CFBundleShortVersionString raw "$APP_DIR/Contents/Info.plist")" == "$APP_VERSION" ]]
+[[ "$(plutil -extract CFBundleVersion raw "$APP_DIR/Contents/Info.plist")" == "${APP_BUILD:-1}" ]]
 
 echo "==> Staging DMG contents"
 STAGE_DMG="${STAGE_DIR}/dmg-root"
@@ -61,6 +68,10 @@ echo "==> Creating DMG"
 rm -f "$DMG_PATH"
 hdiutil create -volname "${APP_NAME}" -srcfolder "$STAGE_DMG" \
     -ov -format UDZO "$DMG_PATH" >/dev/null
+
+if [[ "${1:-}" == "--dry-run" ]]; then
+    exit 0
+fi
 
 echo "==> Signing DMG"
 codesign --force --sign "$SIGN_IDENTITY" --timestamp "$DMG_PATH"

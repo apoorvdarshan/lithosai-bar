@@ -24,7 +24,7 @@ APP_DIR="${STAGE_DIR}/${APP_NAME}.app"
 # on another machine still builds.
 DEFAULT_IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null \
     | grep -m1 "Developer ID Application" \
-    | sed -E 's/.*"(.*)"/\1/')
+    | sed -E 's/.*"(.*)"/\1/' || true)
 SIGN_IDENTITY="${SIGN_IDENTITY-$DEFAULT_IDENTITY}"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 
@@ -107,6 +107,10 @@ fi
 echo "==> Verifying signature"
 codesign --verify --deep --strict --verbose=2 "$APP_DIR"
 codesign -dvv "$APP_DIR" 2>&1 | grep -E "Identifier|TeamIdentifier|Authority" | head -4 || true
+
+if [ "${NO_INSTALL:-0}" = "1" ]; then
+    exit 0
+fi
 
 echo "==> Installing to /Applications"
 DEST="/Applications/${APP_NAME}.app"

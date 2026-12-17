@@ -83,6 +83,23 @@ swift build
 This prints the resolved account, balance, today/month spend, and per-model
 totals without launching the UI.
 
+### GitHub releases (maintainers)
+
+Set the next version and build in `release.json`, replace `RELEASE_NOTES.md`
+(first line: `# vX.Y.Z`), and push the commit to `main`. Use a clean checkout,
+Python 3, Xcode and the Mac architecture you want to distribute.
+
+```sh
+python3 release.py vX.Y.Z  # isolated tests + ad-hoc DMG; no install or upload
+# Only for an authorized release, with gh signed in and Developer ID in Keychain:
+NOTARY_PROFILE=lithosai-notary python3 release.py vX.Y.Z --publish
+```
+
+Publishing signs and notarizes the DMG, creates or verifies the tag at the
+pushed commit and verifies the DMG and SHA-256 file in a draft before going
+public. Retry at the same commit to resume. Conflicting tags and assets stop
+the release. Neither packaging command replaces the installed app.
+
 ## Layout
 
 | File | Role |

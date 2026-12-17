@@ -8,6 +8,7 @@ let package = Package(
         .executableTarget(
             name: "LithosAIBar",
             path: "Sources/LithosAIBar"
-        )
+        ),
+        .testTarget(name: "LithosAIBarTests", dependencies: ["LithosAIBar"])
     ]
 )
